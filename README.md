@@ -60,7 +60,7 @@ Pod/Deployment 等白名单资源的创建和一般更新走通用 YAML apply，
 
 | 能力 | 当前实现 |
 | --- | --- |
-| MCP 接入 | 官方 Go SDK，stateless Streamable HTTP；认证入口 `/api/v1/mcp`（旧兼容模式 `/api/v1/pub/mcp`），目录、exec、Shell 与写工具全部开启时共 **57 个工具**（未开启 exec/Shell 时原业务工具为 50 个）；完整名称见下方「MCP 能力」及使用指南 |
+| MCP 接入 | 官方 Go SDK，stateless Streamable HTTP；认证入口 `/api/v1/mcp`（旧兼容模式 `/api/v1/pub/mcp`），目录、exec、Shell 与写工具全部开启时共 **59 个工具**（未开启 exec/Shell 时为 52 个）；完整名称见下方「MCP 能力」及使用指南 |
 | REST 接入 | `/api/v1/pub` 提供健康/就绪检查，`/api/v1/cluster` 覆盖资源、工作负载、Helm、日志、Shell、终端与文件；`/api/v1/templates`、`/services`、`/ports` 提供目录操作；**57 个 MCP 业务工具均有 HTTP 对应入口**，另有文件流与实例能力查询 |
 | 操作器接入 | `http.enabled` 默认开启；可关闭主 MCP，通过认证 HTTP 独立执行。`/api/v1/operator/capabilities` 返回 clusterId、runtimeId 和实际能力；详见 [操作器指南](docs/http-operator-guide.md) |
 | 连接集群 | 本地 kubeconfig 文件和 InCluster ServiceAccount 两种可用 Provider，当前只控制服务配置的一个集群 |
@@ -366,7 +366,7 @@ sequenceDiagram
 | 单集群操作器 | 已解耦主 MCP 开关，增加 cluster.id 与实例能力查询；支持可信 JWT / 现有 PAT |
 | 上层统一入口 | 集群目录、上层 MCP、实例路由、平台引用映射与文件代理仍待在上层实现；本期只用模拟上层验收 |
 
-两种配置示例、curl、终端和文件调用见 [HTTP 操作器指南](docs/http-operator-guide.md)，57 个工具的对应关系见 [覆盖矩阵](docs/http-mcp-coverage.md)，验证证据见 [测试记录](docs/testing/http-operator-2026-11-06.md)。真实集群已验证关闭主 MCP 的 HTTP 操作器链路，不代表全部 Helm 写操作、上层平台或多集群已完成真实验收。
+两种配置示例、curl、终端和文件调用见 [HTTP 操作器指南](docs/http-operator-guide.md)，59 个工具的对应关系见 [覆盖矩阵](docs/http-mcp-coverage.md)，验证证据见 [测试记录](docs/testing/http-operator-2026-11-06.md)。真实集群已验证关闭主 MCP 的 HTTP 操作器链路，不代表全部 Helm 写操作、上层平台或多集群已完成真实验收。
 
 后续继续实现上层配置目录、可信用户身份与 clusterId 路由，再接统一 MCP、终端和文件代理，最后完成两个真实集群的端到端验收。完整方向见 [多集群路由设计](docs/multi-cluster-routing-design.md)，本期实施基线见 [双入口计划](docs/http-mcp-unified-entry-plan.md)，其他事项见 [待办](docs/roadmap.md)。
 
@@ -385,7 +385,7 @@ docker buildx build \
   --platform linux/amd64 \
   --build-arg BASE_IMAGE_REGISTRY=m.daocloud.io/docker.io \
   --build-arg GOPROXY=https://goproxy.cn,direct \
-  -t harbor.gtjaqh.net/lucy-dev/k8s-ctl:0.0.1-alpha.3 \
+  -t harbor.gtjaqh.net/lucy-dev/k8s-ctl:0.0.1-alpha.5 \
   --push \
   .
 ```
@@ -403,7 +403,7 @@ Dockerfile 默认构建统一 k8s-ctl 镜像，启动 `/app/k8s-ctl`；上面的
 容器构建、镜像推送和 Kubernetes 部署步骤见 [容器部署文档](docs/container-deployment.md)。镜像只包含统一的 `configs/config.yaml`，实际部署通过 ConfigMap 挂载配置，并将 `app.mode` 设为 `operator` 或 `standalone`。凭据和平台公钥通过 Secret 或环境变量注入。支持通过 buildx 构建 Linux amd64/arm64 镜像。
 
 [旧版 standalone 部署清单](deployments/catalog.yaml) 包含 Namespace、ServiceAccount、ConfigMap、PVC、Deployment、Service 和 Higress Ingress；Publish 对接的 operator 部署请使用 [Chart values](deployments/helm/values.operator-2.2.8.yaml)。外部访问前缀为 `/k8sctl`，Higress 去掉此前缀后转发到应用；例如外部 MCP 路径为 `/k8sctl/api/v1/pub/mcp`。部署域名为 `efficient-lab.qiuer.net`，部署前核对镜像地址、认证 Secret、ServiceAccount 的 RBAC 和域名/TLS。
-
+[config.toml](../../../.codex/config.toml)
 集群内部署使用 Pod 的 ServiceAccount 连接本集群，无需挂载本机 kubeconfig。[RBAC 基础配置](deployments/rbac.yaml) 提供 `wx-test-ns-001`、`wx-test-ns-002` 业务资源权限、集群必要查询权限、Namespace 创建权限和指定 Higress 入口的更新权限，需单独核对并应用；新 Namespace 的业务资源操作仍需额外 RoleBinding，Namespace 更新/删除及 Helm release Secret 写入未默认授予。步骤和边界见 [Kubernetes 权限说明](docs/kubernetes-rbac.md)。
 
 Redis Operator 的真实集群测试清单见 [redis-operator-demo.yaml](deployments/redis-operator-demo.yaml)，部署记录与使用边界见 [Redis Operator 测试说明](docs/redis-operator-demo.md)。该测试复用集群已有 Opstree Operator 和节点缓存镜像，使用 `Never` 禁止拉取，经 Higress `30109` 提供服务；当前 SQLite 标准模板仍使用普通 StatefulSet，尚未接入 Operator 生命周期。
@@ -488,12 +488,48 @@ REST 遵循项目约定：查询使用 GET，带参数操作使用 POST，不使
 | GET | `/api/v1/cluster/namespaces/{namespace}/resources` | Deployment、StatefulSet、Pod、Service、PVC 摘要 | Control API key + 目标参数校验 |
 | GET | `/api/v1/cluster/namespaces/{namespace}/gateway-resources` | Gateway API 资源摘要 | Control API key + 目标参数校验 |
 | POST | `/api/v1/cluster/namespaces/{namespace}/metadata` | 更新 Namespace 的 labels 和 annotations | Control API key + 写开关 + 目标参数校验 |
+| POST | `/api/v1/cluster/workloads/logs` | 按时间合并工作负载的 Pod 日志 | JWT/PAT 或 Control API key |
+| POST | `/api/v1/cluster/workloads/logs/download` | 下载工作负载日志附件 | JWT/PAT 或 Control API key |
 | POST | `/api/v1/cluster/kubectl/apply` | 校验并执行 kubectl apply，可 server-side dry-run | Control API key + 写开关 |
 | POST | `/api/v1/cluster/helm/upgrade` | Helm upgrade/install，带 chart 预检查 | Control API key + 写开关 |
 
 原有 cluster REST handler 使用 400/503 通用错误。新增目录接口使用相同 envelope，业务错误 HTTP 400 的 `data.reason` 为 PORT_IN_USE、REVISION_CONFLICT 等；未分类错误 HTTP 500。不输出上游原始错误。
 
 新增 `/api/v1/templates`、`/services`、`/ports` 三组接口，各组无参数列表 GET、带参数读取与操作 POST。完整 HTTP/MCP 对照见 [标准服务接口](docs/standard-services.md#http-与-mcp-对照)。
+
+### 工作负载日志
+
+MCP 工具 `get_workload_logs` 支持 Deployment、StatefulSet 和 DaemonSet。HTTP 请求体与 MCP 参数一致。
+
+```json
+{"namespace":"demo","kind":"Deployment","name":"web","container":"app","sinceSeconds":600,"tailLines":100}
+```
+
+publish 在完成服务的日志读权限校验并解析实际集群、Namespace、工作负载后，使用当前调用者的 Bearer JWT/PAT 请求 `POST /clusters/{clusterId}/api/v1/cluster/workloads/logs`。独立模式路径为 `POST /api/v1/cluster/workloads/logs`。操作器模式下 `http.enabled` 独立于 `mcp.enabled`。 Publish 在查询和下载请求中传入 `expectedWorkloadUid`。操作器使用同一次控制器读取校验 UID 并按 UID 确定 Pod 归属，UID 不符返回 HTTP 409。直接调用可省略此参数。 Publish 全量下载同时启用 `includeProgress`。容器日志尚在读取时，操作器每 5 秒刷新一条进度注释，让代理尽早发现客户端已断开。
+
+工具查询当前 Pod。省略 `container` 时读取每个 Pod 的普通容器，默认每个容器取最近 600 秒内最多 100 行。设置 `previous: true` 可查询各容器上一个实例的日志。结果的 `text` 按时间排序，每行含 `[Pod/容器]`。单个容器失败时可从 `sources[].reason` 查看原因。每次最多读取 100 个 Pod/容器组合，每个组合最多 32 KiB，合并文本最多 256 KiB。达到处理或输出上限时，返回 `omittedSources` 或 `truncated`。
+
+MCP 工具 `download_workload_logs` 接收同样的参数，返回 `downloadUrl`、`method`、`name` 和 `body`。客户端带原有凭据向该地址发送 POST，服务端当次读取日志并返回 UTF-8 `.log` 附件。该 MCP 工具要求日志下载 HTTP 入口已启用。publish 可以直接发送请求。
+
+```bash
+curl --fail --output web.log \
+  "$K8S_CTL_BASE/clusters/$CLUSTER_ID/api/v1/cluster/workloads/logs/download" \
+  -H "Authorization: Bearer $K8S_CTL_PAT" \
+  -H 'Content-Type: application/json' \
+  --data '{"namespace":"demo","kind":"Deployment","name":"web","tailLines":1000,"sinceSeconds":600}'
+```
+
+独立模式使用 `/api/v1/cluster/workloads/logs/download`。每次下载最多读取 100 个 Pod/容器组合，每个组合最多 128 KiB，合并日志正文最多 8 MiB。附件开头会标记部分失败或截断。
+
+要下载 Kubernetes 当前仍可读取的全部容器日志，在相同请求体中设置 `"allAvailable":true` 并省略 `tailLines` 与 `sinceSeconds`。例如：
+
+```json
+{"namespace":"demo","kind":"Deployment","name":"web","allAvailable":true}
+```
+
+该模式逐个容器读取并通过 HTTP 输出同一个 `.log` 附件。每段以 `[Pod/容器]` 标记，并保留该容器日志的顺序。默认读取当前容器实例，`previous:true` 可另行请求上一实例。Kubernetes 的 Pod 日志接口只能读取所选实例的最新日志文件。若日志已轮转，完整启动历史要从已经采集这些记录的集中日志系统获取。参见 [Kubernetes 日志架构](https://kubernetes.io/docs/concepts/cluster-administration/logging/#how-nodes-handle-container-logs)。
+
+调用单个 Pod 的日志仍使用 `get_pod_logs`。仅诊断模式开放精确 Pod 授权的日志能力。
 
 ## MCP 能力
 
@@ -505,11 +541,11 @@ http://127.0.0.1:8901/api/v1/pub/mcp
 
 采用官方 Go SDK 的 stateless Streamable HTTP 和 JSON-RPC。MCP 不使用 REST 的 `code/msg/data` 包装；工具失败通过 MCP 的错误结果返回。请求体上限 4 MiB，读工具默认 30 秒超时，写工具使用 `kubernetes.command-timeout-seconds`。
 
-原有 Kubernetes 能力包含 16 个只读工具：
+Kubernetes 能力在完整入口下提供最多 18 个只读工具：
 
 - `cluster_status`、`list_namespaces`、`list_storage_classes`
 - `list_resources`、`list_gateway_resources`、`get_resource`、`get_resource_yaml`、`list_resource_objects`
-- `list_events`、`get_pod_logs`
+- `list_events`、`get_pod_logs`、`get_workload_logs`、`download_workload_logs`
 - `get_rollout_status`、`get_workload_history`
 - `list_helm_releases`、`get_helm_status`、`get_helm_history`
 - `validate_manifest`
@@ -523,7 +559,7 @@ http://127.0.0.1:8901/api/v1/pub/mcp
 - `create_namespace`、`delete_namespace`、`update_namespace_metadata`
 - `update_configmap`
 
-目录开启时另有 12 个读工具和 9 个写工具，完整开启共 **50 个工具（28 读、22 写）**。可选启用 Kubernetes MCP Server 桥接后增加 `exec_pod_command`，为 **51 个（28 读、23 写）**。新增模板/配置/端口与标准部署工具的清单、参数和状态机见 [标准服务目录](docs/standard-services.md)。
+目录开启时另有 12 个读工具和 9 个写工具，完整开启共 **52 个工具（30 读、22 写）**。可选启用 Kubernetes MCP Server 桥接后增加 `exec_pod_command`，为 **53 个（30 读、23 写）**。新增模板/配置/端口与标准部署工具的清单、参数和状态机见 [标准服务目录](docs/standard-services.md)。
 
 `MCP_WRITE_ENABLED=true` 注册写工具；集群变更还需 `KUBERNETES_WRITE_ENABLED=true`。模板/配置/台账数据库写入不依赖 Kubernetes 写开关。工具开关、固定资源白名单和参数校验属于功能边界，不等于调用者授权。JWT/PAT 已识别调用者，但当前通用 `Authorizer` 仍默认允许调用；开发人员诊断专用模式另强制精确用户 grant，其他资源尚未实现用户隔离。日志、事件、资源 status 和 Pod 日志可能含有业务敏感信息。
 
@@ -619,7 +655,7 @@ git diff --check
 
 - [MCP 系统资源全量审计](docs/testing/mcp-system-resource-audit-2026-11-15.md)：publish 55 个与 k8s-ctl 57 个工具逐项检查；当前仍缺独立系统资源写保护，附两份 CSV 和非破坏性验证范围。
 
-- [MCP 功能清单](docs/mcp-tool-inventory.md)：按当前源码核对的 57 个工具、读写分类、开关条件、资源范围，以及与 publish 上层 MCP 的区别。
+- [MCP 功能清单](docs/mcp-tool-inventory.md)：按当前源码核对的 59 个工具、读写分类、开关条件、资源范围，以及与 publish 上层 MCP 的区别。
 
 - [实际排查案例：Nginx 配置与 Chart 版本适配](docs/troubleshooting/case-8824195328-sim-nginx-chart-version.md)：服务 8824195328 仿真环境的现象、MCP 调用、排查过程、工具优先级、版本比较、解决建议和验收边界；供后续 AI 复用。
 
@@ -628,7 +664,7 @@ git diff --check
 - [开发交接文档](docs/developer-handover.md)：新同事接手的架构、功能、启动验证、开发落点和后续阶段。
 
 - [HTTP 操作器指南](docs/http-operator-guide.md)：独立/操作器配置、curl、终端与文件传输、错误和兼容。
-- [HTTP/MCP 覆盖矩阵](docs/http-mcp-coverage.md) / [OpenAPI 3.1](docs/http-openapi.json)：57 个工具与 HTTP 对应，支持重新生成与测试校验。
+- [HTTP/MCP 覆盖矩阵](docs/http-mcp-coverage.md) / [OpenAPI 3.1](docs/http-openapi.json)：59 个工具与 HTTP 对应，支持重新生成与测试校验。
 - [双入口测试记录](docs/testing/http-operator-2026-11-06.md)：自动化、模拟上层与真实单集群验收边界。
 - [代码审核修复测试记录](docs/testing/review-fixes-2026-11-07.md)：上传失败清理、终端取消、CLI 超时/结果未知、Catalog 状态码、JSON 读取截止时间及共享代码回归。
 
@@ -660,7 +696,7 @@ git diff --check
 
 ## 主 MCP 单次 Shell 命令
 
-新增 `exec_pod_command` 的 `action: shell` 和 `command` 字符串，复用主认证 MCP 与上游 pods_exec，支持容器内单次任意命令。通过 `shell.enabled` 显式开启；独立目录 `internal/application/shell/interceptor/` 集中管理内容策略，当前 allow-all 默认放行，支持配置跳过拦截，策略拒绝或异常均不执行。保留认证、目标范围与 RBAC。现已增加 `open_pod_terminal`、`write_pod_terminal`、`read_pod_terminal`、`close_pod_terminal` 四个会话工具及 `download_pod_file`（准备用户绑定的下载引用，HTTP 流式传输，无固定文件大小上限，不支持断点续传），沿用同一主 MCP；会话按用户隔离并限制生命周期、并发和缓冲。完整管理、目录、exec 与 Shell 均开启时共 57 个工具，实际以 tools/list 为准。另新增 `upload_pod_file`，通过同一主 MCP 准备、认证 `POST /api/v1/cluster/pods/files/upload` 流式接收单文件；只创建新文件，已有文件不覆盖，Content-Length 定长接收并校验远端大小与 SHA-256 后发布，复用拦截器与独立 `upload_file` 动作。文件本地保存辅助命令为 `go run ./cmd/mcp-download`，只使用 PAT 调用 MCP 和下载 HTTP 接口，也支持 curl 保存原始文件。下载接口为 `POST /api/v1/cluster/pods/files/download`，参数 `downloadId` 来自 MCP；成功返回二进制流，开始传输前错误仍返回统一 JSON。配置、错误语义及示例见 [Shell MCP 使用说明](docs/shell-mcp.md)。
+新增 `exec_pod_command` 的 `action: shell` 和 `command` 字符串，复用主认证 MCP 与上游 pods_exec，支持容器内单次任意命令。通过 `shell.enabled` 显式开启；独立目录 `internal/application/shell/interceptor/` 集中管理内容策略，当前 allow-all 默认放行，支持配置跳过拦截，策略拒绝或异常均不执行。保留认证、目标范围与 RBAC。现已增加 `open_pod_terminal`、`write_pod_terminal`、`read_pod_terminal`、`close_pod_terminal` 四个会话工具及 `download_pod_file`（准备用户绑定的下载引用，HTTP 流式传输，无固定文件大小上限，不支持断点续传），沿用同一主 MCP；会话按用户隔离并限制生命周期、并发和缓冲。完整管理、目录、exec 与 Shell 均开启时共 59 个工具，实际以 tools/list 为准。另新增 `upload_pod_file`，通过同一主 MCP 准备、认证 `POST /api/v1/cluster/pods/files/upload` 流式接收单文件；只创建新文件，已有文件不覆盖，Content-Length 定长接收并校验远端大小与 SHA-256 后发布，复用拦截器与独立 `upload_file` 动作。文件本地保存辅助命令为 `go run ./cmd/mcp-download`，只使用 PAT 调用 MCP 和下载 HTTP 接口，也支持 curl 保存原始文件。下载接口为 `POST /api/v1/cluster/pods/files/download`，参数 `downloadId` 来自 MCP；成功返回二进制流，开始传输前错误仍返回统一 JSON。配置、错误语义及示例见 [Shell MCP 使用说明](docs/shell-mcp.md)。
 
 ## 可选 Kubernetes MCP Server：复用容器诊断
 

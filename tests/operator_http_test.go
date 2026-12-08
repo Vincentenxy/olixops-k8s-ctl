@@ -385,6 +385,8 @@ func TestAllToolsHaveHTTPRoutes(t *testing.T) {
 	}
 	require.False(t, paths["GET /api/v1/cluster/status"])
 	require.False(t, paths["POST /api/v1/cluster/pods/terminals/open"])
+	require.False(t, paths["POST /api/v1/cluster/workloads/logs"])
+	require.False(t, paths["POST "+application.WorkloadLogDownloadRoute])
 	require.True(t, paths["POST "+application.DownloadRoute])
 	require.True(t, paths["POST "+application.UploadRoute])
 	require.True(t, paths["GET /api/v1/pub/health"])

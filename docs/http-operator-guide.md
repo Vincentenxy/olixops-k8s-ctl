@@ -1,6 +1,6 @@
 # HTTP 操作器与双入口使用说明
 
-当前版本已提供 HTTP/MCP 双入口：57 个主 MCP 业务工具（全部能力开启时）均有 HTTP 对应入口。HTTP 和 MCP 共用类型化应用契约及业务实现；HTTP 采用与 MCP SDK 相同的 JSON Schema 推导/校验库，业务默认值和授权仍由应用服务处理。
+当前版本已提供 HTTP/MCP 双入口：59 个主 MCP 业务工具（全部能力开启时）均有 HTTP 对应入口。HTTP 和 MCP 共用类型化应用契约及业务实现；HTTP 采用与 MCP SDK 相同的 JSON Schema 推导/校验库，业务默认值和授权仍由应用服务处理。
 
 完整路径与应用方法见 [覆盖矩阵](http-mcp-coverage.md)，请求/响应 schema 见 [OpenAPI 3.1](http-openapi.json)。旧路径和成功响应保持兼容；错误现在区分参数、拒绝、冲突、找不到和上游故障。此文档描述下层操作器；统一多集群平台尚未实现。
 
@@ -44,6 +44,20 @@ curl --fail-with-body "$K8S_CTL_BASE/api/v1/cluster/namespaces" \
 curl --fail-with-body "$K8S_CTL_BASE/api/v1/cluster/resources/yaml" \
   -H "Authorization: Bearer $K8S_CTL_PAT" -H 'Content-Type: application/json' \
   --data '{"namespace":"demo","kind":"Deployment","name":"app"}'
+
+# 聚合查询和下载使用 publish 的集群作用域路径。
+curl --fail-with-body "$K8S_CTL_BASE/clusters/$CLUSTER_ID/api/v1/cluster/workloads/logs" \
+  -H "Authorization: Bearer $K8S_CTL_PAT" -H 'Content-Type: application/json' \
+  --data '{"namespace":"demo","kind":"Deployment","name":"app","tailLines":100}'
+
+curl --fail --output app.log "$K8S_CTL_BASE/clusters/$CLUSTER_ID/api/v1/cluster/workloads/logs/download" \
+  -H "Authorization: Bearer $K8S_CTL_PAT" -H 'Content-Type: application/json' \
+  --data '{"namespace":"demo","kind":"Deployment","name":"app","tailLines":1000}'
+
+# 请求 Kubernetes 日志接口当前可用的全部记录，省略行数和时间窗口。
+curl --fail --output app-all.log "$K8S_CTL_BASE/clusters/$CLUSTER_ID/api/v1/cluster/workloads/logs/download" \
+  -H "Authorization: Bearer $K8S_CTL_PAT" -H 'Content-Type: application/json' \
+  --data '{"namespace":"demo","kind":"Deployment","name":"app","allAvailable":true}'
 
 curl --fail-with-body "$K8S_CTL_BASE/api/v1/cluster/workloads/scale" \
   -H "Authorization: Bearer $K8S_CTL_PAT" -H 'Content-Type: application/json' \
@@ -123,7 +137,7 @@ kubectl/Helm 只读命令或写入前检查超时返回 504 / `deadline_exceeded
 
 ## 文档与验收
 
-执行 `go run ./cmd/api-docs` 可重建覆盖矩阵和 OpenAPI，命令只使用临时 SQLite 与本机协议端点，不加载 kubeconfig、不访问 Kubernetes。57 个工具与 HTTP 实际路由的对应由测试核对，新增工具必须同步对照表。
+执行 `go run ./cmd/api-docs` 可重建覆盖矩阵和 OpenAPI，命令只使用临时 SQLite 与本机协议端点，不加载 kubeconfig、不访问 Kubernetes。59 个工具与 HTTP 实际路由的对应由测试核对，新增工具必须同步对照表。
 
 验证范围、真实集群操作、清理结果及限制见 [双入口测试记录](testing/http-operator-2026-11-06.md)。
 

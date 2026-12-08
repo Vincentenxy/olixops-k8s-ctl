@@ -1,5 +1,7 @@
 package api
 
+import "olixops-k8s-ctl/internal/application"
+
 // Route is the public correspondence of a tool and its HTTP operation. It is
 // verified against actual Gin routes and SDK tools by integration tests, and
 // drives the generated OpenAPI and coverage matrix (not dynamic dispatch).
@@ -19,6 +21,8 @@ var Routes = []Route{
 	{"list_resource_objects", "POST", "/api/v1/cluster/resources/list", "ListResourceObjects"},
 	{"list_events", "POST", "/api/v1/cluster/events/list", "ListEvents"},
 	{"get_pod_logs", "POST", "/api/v1/cluster/pods/logs", "GetPodLogs"},
+	{"get_workload_logs", "POST", "/api/v1/cluster/workloads/logs", "GetWorkloadLogs"},
+	{"download_workload_logs", "POST", application.WorkloadLogDownloadRoute, "ExportWorkloadLogs"},
 	{"list_helm_releases", "POST", "/api/v1/cluster/helm/list", "ListHelmReleases"},
 	{"get_helm_status", "POST", "/api/v1/cluster/helm/status", "GetHelmStatus"},
 	{"get_helm_history", "POST", "/api/v1/cluster/helm/history", "GetHelmHistory"},

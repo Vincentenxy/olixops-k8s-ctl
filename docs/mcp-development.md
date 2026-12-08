@@ -1,6 +1,6 @@
 # MCP 开发方案与实现记录
 
-> 2026-11-14 清单核对：当前完整模式最多 **57 个工具：28 个只读、29 个受写能力开关控制**，包含终端、文件准备及标准服务目录。完整清单与开关组合见 [MCP 功能清单](mcp-tool-inventory.md)。下文 48/29 等统计保留为早期实现阶段记录，不能作为当前完整工具数。
+> 当前完整模式最多 **59 个工具（30 个只读、29 个受写能力开关控制）**，包含终端、文件准备及标准服务目录。完整清单与开关组合见 [MCP 功能清单](mcp-tool-inventory.md)。下文 48/29 等统计保留为早期实现阶段记录，不能作为当前完整工具数。
 
 > 2026-11-06 双入口更新：主 MCP 现有业务工具均有认证 HTTP 对应入口，终端及文件准备接口已补齐；关闭主 MCP 后仍可作为 HTTP 操作器使用。共享契约、最新开关和调用示例见 [HTTP 操作器指南](http-operator-guide.md)，上层多集群路由仍待实现。
 
@@ -102,7 +102,7 @@ MCP_ENABLED=false go run ./cmd
 npx @modelcontextprotocol/inspector
 ```
 
-## 原有 Kubernetes 只读工具（16 个）
+## Kubernetes 只读工具（最多 18 个）
 
 所有读取仍受固定集群和 Namespace 配置约束。StorageClass、GatewayClass 为明确开放的集群级摘要。受限 Namespace 配置下，集群状态只返回可见 Namespace 数量。
 
@@ -118,6 +118,8 @@ npx @modelcontextprotocol/inspector
 | `list_resource_objects` | `namespace, kind, labelSelector?, limit?, continue?` | 白名单内任意一种资源的分页详情，过滤规则同 get_resource；可查 Job、CronJob 等 |
 | `list_events` | `namespace, kind?, name?, limit?, continue?` | Namespace 事件，支持指定对象过滤 |
 | `get_pod_logs` | `namespace, pod, container?, tailLines?, sinceSeconds?, previous?, timestamps?` | 非流式日志，支持上一实例和时间范围 |
+| `get_workload_logs` | `namespace, kind, name, container?, tailLines?, sinceSeconds?, previous?` | 按时间合并某个工作负载的当前 Pod 日志，支持部分成功 |
+| `download_workload_logs` | 与 `get_workload_logs` 相同 | 返回日志附件 URL、POST 请求体和文件名，日志在下载时读取 |
 | `get_rollout_status` | `namespace, kind, name` | Deployment/StatefulSet/DaemonSet 就绪快照，不阻塞等待 |
 | `get_workload_history` | `namespace, kind, name, limit?, continue?` | 从所属 ReplicaSet/ControllerRevision 读取历史版本号，不返回历史 Pod 模板 |
 | `list_helm_releases` | `namespace, limit?, offset?` | 分页 release 摘要，不跨 Namespace 查询 |
@@ -243,7 +245,7 @@ curl -sS http://127.0.0.1:8901/api/v1/pub/mcp \
 
 测试使用真实 SDK 客户端，经 Gin → MCP → application → 模拟 Kubernetes HTTP。外部命令使用测试程序自身作为独立子进程，验证 argv、stdin、临时文件权限与清理，不执行真实 kubectl/Helm 或连接用户集群。
 
-覆盖：默认 16 个读工具、启用后 29 个工具、读写标注、各功能调用、原始 YAML 读取、Namespace 元数据 patch、缩容到 0、scale 乐观锁、删除 UID precondition、扩容/重启/回滚参数、日志参数及 256 KiB 上限、分页/事件、历史资源归属过滤、Helm 阶段与输出过滤、跨 Namespace/Secret/GVK/参数注入拒绝、全局写总开关、权限占位可替换且拒绝发生在副作用前、旧 REST 方法共用占位、CLI 失败/取消、配置环境变量、MCP 关闭、请求 ID 与跨站保护、相对 kubeconfig 引用。
+覆盖：无认证下载入口时 17 个基础读工具、启用写能力后 30 个基础 Kubernetes 工具、读写标注、各功能调用、原始 YAML 读取、Namespace 元数据 patch、缩容到 0、scale 乐观锁、删除 UID precondition、扩容/重启/回滚参数、日志参数及 256 KiB 上限、分页/事件、历史资源归属过滤、Helm 阶段与输出过滤、跨 Namespace/Secret/GVK/参数注入拒绝、全局写总开关、权限占位可替换且拒绝发生在副作用前、旧 REST 方法共用占位、CLI 失败/取消、配置环境变量、MCP 关闭、请求 ID 与跨站保护、相对 kubeconfig 引用。
 
 ```bash
 gofmt -w cmd internal tests
@@ -283,7 +285,7 @@ Kubernetes MCP Server v0.1.2 的私有 sidecar 接入、`exec_pod_command`、RES
 
 ## 主 MCP Shell 会话与文件下载
 
-Shell 开启后，主认证 MCP 除单次 exec 外增加 open_pod_terminal、write_pod_terminal、read_pod_terminal、close_pod_terminal、download_pod_file 和 upload_pod_file 六个工具；不注册到诊断专用模式。完整管理、目录、exec 与 Shell 均开启时为 57 个工具，运行时以 tools/list 为准。download_pod_file 现返回一次性下载信息，由认证 HTTP POST /api/v1/cluster/pods/files/download 流式传输，取消旧版 Base64 与 1 MiB 上限；客户端需适配新输出。配置、参数、用户隔离与流式传输见 [Shell MCP 使用说明](shell-mcp.md)。测试记录见 [终端与下载验证](testing/terminal-download-2026-11-06.md)。
+Shell 开启后，主认证 MCP 除单次 exec 外增加 open_pod_terminal、write_pod_terminal、read_pod_terminal、close_pod_terminal、download_pod_file 和 upload_pod_file 六个工具；不注册到诊断专用模式。完整管理、目录、exec 与 Shell 均开启时为 59 个工具，运行时以 tools/list 为准。download_pod_file 现返回一次性下载信息，由认证 HTTP POST /api/v1/cluster/pods/files/download 流式传输，取消旧版 Base64 与 1 MiB 上限；客户端需适配新输出。配置、参数、用户隔离与流式传输见 [Shell MCP 使用说明](shell-mcp.md)。测试记录见 [终端与下载验证](testing/terminal-download-2026-11-06.md)。
 
 
 文件上传接口：`upload_pod_file` 准备绑定用户/Pod UID 的五分钟单次引用，`POST /api/v1/cluster/pods/files/upload` 接收原始字节及 `X-Upload-Id`。固定脚本通过同 Provider 的 SPDY stdin 流写临时文件，完整后硬链接发布，拒绝覆盖。复用现有主 MCP 显式 Shell 开关、独立 upload_file grants 动作及集中拦截器，不新增外部 MCP 服务。上传没有固定大小限制与断点续传，详见 [Shell MCP](shell-mcp.md) 和 [上传验证](testing/http-upload-2026-11-06.md)。

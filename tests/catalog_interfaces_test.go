@@ -166,11 +166,11 @@ func TestCatalogHTTPMCPParityAndWriteDiscovery(t *testing.T) {
 			require.True(t, names["get_service_deployment"].Annotations.ReadOnlyHint)
 			require.True(t, names["verify_service_access"].Annotations.ReadOnlyHint)
 			if write {
-				require.Len(t, names, 50)
+				require.Len(t, names, 52)
 				require.False(t, names["sync_gateway_ports"].Annotations.ReadOnlyHint)
 				require.True(t, *names["delete_service_instance"].Annotations.DestructiveHint)
 			} else {
-				require.Len(t, names, 28)
+				require.Len(t, names, 30)
 				require.Nil(t, names["save_service_config"])
 			}
 			result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: "list_service_templates", Arguments: map[string]any{}})

@@ -136,33 +136,69 @@ func (s *ClusterService) ListEvents(ctx context.Context, namespace, kind, name, 
 	return s.client.ListEvents(ctx, namespace, kind, name, token, limit)
 }
 func (s *ClusterService) GetPodLogs(ctx context.Context, options clusterk8s.LogOptions) (clusterk8s.PodLogs, error) {
+	return s.getPodLogs(ctx, options, "")
+}
+
+func (s *ClusterService) getPodLogs(ctx context.Context, options clusterk8s.LogOptions, expectedUID string) (clusterk8s.PodLogs, error) {
+	if options.TailLines == 0 {
+		options.TailLines = 200
+	}
+	if err := s.authorizePodLogs(ctx, options, expectedUID); err != nil {
+		return clusterk8s.PodLogs{}, err
+	}
+	logs, err := s.client.GetPodLogs(ctx, options)
+	if err == nil && expectedUID != "" {
+		// Pod logs are fetched by name. Discard the result if that name was reused during the read.
+		if err := s.client.CheckDiagnosticPodUID(ctx, options.Namespace, options.Pod, expectedUID); err != nil {
+			return clusterk8s.PodLogs{}, err
+		}
+	}
+	return logs, err
+}
+
+func (s *ClusterService) authorizePodLogs(ctx context.Context, options clusterk8s.LogOptions, expectedUID string) error {
 	grant, grantErr := s.diagnosticGrant(ctx, options.Namespace, options.Pod, options.Container, "logs", "")
 	if grantErr != nil {
-		return clusterk8s.PodLogs{}, grantErr
+		return grantErr
 	}
 
 	target, err := s.namedTarget(options.Namespace, "Pod", options.Pod)
 	if err != nil {
-		return clusterk8s.PodLogs{}, err
+		return err
 	}
-	if options.Container != "" && len(validation.IsDNS1123Label(options.Container)) > 0 {
-		return clusterk8s.PodLogs{}, fault.Invalid("invalid container name")
+	tailLines := options.TailLines
+	if tailLines == 0 {
+		tailLines = 1
 	}
-	if options.TailLines == 0 {
-		options.TailLines = 200
-	}
-	if options.TailLines < 1 || options.TailLines > 5000 || options.SinceSeconds < 0 || options.SinceSeconds > 604800 {
-		return clusterk8s.PodLogs{}, fault.Invalid("invalid log bounds")
+	if err := validateLogOptions(options.Container, tailLines, options.SinceSeconds); err != nil {
+		return err
 	}
 	if err := s.authorize(ctx, "pod.logs", false, []domain.Target{target}, nil); err != nil {
-		return clusterk8s.PodLogs{}, err
+		return err
 	}
+	podUID := expectedUID
 	if grant != nil && grant.PodUID != "" {
-		if err := s.client.CheckDiagnosticPodUID(ctx, options.Namespace, options.Pod, grant.PodUID); err != nil {
-			return clusterk8s.PodLogs{}, err
+		if podUID != "" && podUID != grant.PodUID {
+			return fault.Forbidden("diagnostic target or action not granted")
+		}
+		podUID = grant.PodUID
+	}
+	if podUID != "" {
+		if err := s.client.CheckDiagnosticPodUID(ctx, options.Namespace, options.Pod, podUID); err != nil {
+			return err
 		}
 	}
-	return s.client.GetPodLogs(ctx, options)
+	return nil
+}
+
+func validateLogOptions(container string, tailLines, sinceSeconds int64) error {
+	if container != "" && len(validation.IsDNS1123Label(container)) > 0 {
+		return fault.Invalid("invalid container name")
+	}
+	if tailLines < 1 || tailLines > 5000 || sinceSeconds < 0 || sinceSeconds > 604800 {
+		return fault.Invalid("invalid log bounds")
+	}
+	return nil
 }
 func (s *ClusterService) DeleteResource(ctx context.Context, namespace, kind, name string) (clusterk8s.MutationResult, error) {
 	target, err := s.namedTarget(namespace, kind, name)

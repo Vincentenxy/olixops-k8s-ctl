@@ -22,29 +22,9 @@ type WorkloadHistory struct {
 
 func (c *Client) GetWorkloadHistory(ctx context.Context, namespace, kind, name, token string, limit int64) (WorkloadHistory, error) {
 	result := WorkloadHistory{Items: []WorkloadRevision{}}
-	var uid types.UID
-	var selector *metav1.LabelSelector
-	switch kind {
-	case "Deployment":
-		item, err := c.core.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
-		if err != nil {
-			return result, err
-		}
-		uid, selector = item.UID, item.Spec.Selector
-	case "StatefulSet":
-		item, err := c.core.AppsV1().StatefulSets(namespace).Get(ctx, name, metav1.GetOptions{})
-		if err != nil {
-			return result, err
-		}
-		uid, selector = item.UID, item.Spec.Selector
-	case "DaemonSet":
-		item, err := c.core.AppsV1().DaemonSets(namespace).Get(ctx, name, metav1.GetOptions{})
-		if err != nil {
-			return result, err
-		}
-		uid, selector = item.UID, item.Spec.Selector
-	default:
-		return result, fmt.Errorf("unsupported workload kind")
+	uid, selector, err := c.workloadIdentity(ctx, namespace, kind, name)
+	if err != nil {
+		return result, err
 	}
 	labelSelector, err := metav1.LabelSelectorAsSelector(selector)
 	if err != nil {
@@ -88,4 +68,32 @@ func (c *Client) GetWorkloadHistory(ctx context.Context, namespace, kind, name, 
 		}
 	}
 	return result, nil
+}
+
+func (c *Client) workloadIdentity(ctx context.Context, namespace, kind, name string) (types.UID, *metav1.LabelSelector, error) {
+	var uid types.UID
+	var selector *metav1.LabelSelector
+	switch kind {
+	case "Deployment":
+		item, err := c.core.AppsV1().Deployments(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return "", nil, err
+		}
+		uid, selector = item.UID, item.Spec.Selector
+	case "StatefulSet":
+		item, err := c.core.AppsV1().StatefulSets(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return "", nil, err
+		}
+		uid, selector = item.UID, item.Spec.Selector
+	case "DaemonSet":
+		item, err := c.core.AppsV1().DaemonSets(namespace).Get(ctx, name, metav1.GetOptions{})
+		if err != nil {
+			return "", nil, err
+		}
+		uid, selector = item.UID, item.Spec.Selector
+	default:
+		return "", nil, fmt.Errorf("unsupported workload kind")
+	}
+	return uid, selector, nil
 }

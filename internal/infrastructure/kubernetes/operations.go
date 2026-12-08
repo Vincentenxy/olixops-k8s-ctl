@@ -316,6 +316,7 @@ type LogOptions struct {
 	SinceSeconds int64  `json:"sinceSeconds,omitempty"`
 	Previous     bool   `json:"previous,omitempty"`
 	Timestamps   bool   `json:"timestamps,omitempty"`
+	MaxBytes     int64  `json:"-"`
 }
 type PodLogs struct {
 	Namespace string `json:"namespace"`
@@ -326,13 +327,12 @@ type PodLogs struct {
 }
 
 func (c *Client) GetPodLogs(ctx context.Context, options LogOptions) (PodLogs, error) {
-	const maxBytes int64 = 256 << 10
-	limit := maxBytes + 1
-	logs := &corev1.PodLogOptions{Container: options.Container, TailLines: &options.TailLines, LimitBytes: &limit, Previous: options.Previous, Timestamps: options.Timestamps}
-	if options.SinceSeconds > 0 {
-		logs.SinceSeconds = &options.SinceSeconds
+	maxBytes := options.MaxBytes
+	if maxBytes == 0 {
+		maxBytes = 256 << 10
 	}
-	stream, err := c.core.CoreV1().Pods(options.Namespace).GetLogs(options.Pod, logs).Stream(ctx)
+	options.MaxBytes = maxBytes + 1
+	stream, err := c.OpenPodLogs(ctx, options)
 	if err != nil {
 		return PodLogs{}, err
 	}
@@ -346,6 +346,21 @@ func (c *Client) GetPodLogs(ctx context.Context, options LogOptions) (PodLogs, e
 		data = data[:maxBytes]
 	}
 	return PodLogs{Namespace: options.Namespace, Pod: options.Pod, Container: options.Container, Text: strings.ToValidUTF8(string(data), "�"), Truncated: truncated}, nil
+}
+
+// OpenPodLogs leaves bounds unset when their values are zero.
+func (c *Client) OpenPodLogs(ctx context.Context, options LogOptions) (io.ReadCloser, error) {
+	logs := &corev1.PodLogOptions{Container: options.Container, Previous: options.Previous, Timestamps: options.Timestamps}
+	if options.TailLines != 0 {
+		logs.TailLines = &options.TailLines
+	}
+	if options.SinceSeconds > 0 {
+		logs.SinceSeconds = &options.SinceSeconds
+	}
+	if options.MaxBytes > 0 {
+		logs.LimitBytes = &options.MaxBytes
+	}
+	return c.core.CoreV1().Pods(options.Namespace).GetLogs(options.Pod, logs).Stream(ctx)
 }
 
 type EventSummary struct {

@@ -82,6 +82,11 @@ func RegisterOperations(v1 *gin.RouterGroup, service api.Service, writeTimeout t
 	}
 }
 
+func RegisterWorkloadLogs(v1 *gin.RouterGroup, service api.Service) {
+	v1.POST("/cluster/workloads/logs", operation(api.ReadTimeout, service.GetWorkloadLogs))
+	v1.POST("/cluster/workloads/logs/download", downloadWorkloadLogs(service))
+}
+
 type TerminalOperations = api.TerminalService
 
 func RegisterTerminals(v1 *gin.RouterGroup, s TerminalOperations) {

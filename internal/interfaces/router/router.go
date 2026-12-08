@@ -62,6 +62,7 @@ func newRouter(cfg *config.Config, catalog *catalogapp.Service, auth *authapp.Se
 		response.AbortWithHTTPStatus(c, 404)
 	})
 
+	workloadLogDownloadEnabled := cfg.HTTPEnabled() && !cfg.MCP.DiagnosticsOnly && (cfg.Auth.Enabled || cfg.Control.APIKey != "")
 	health := handler.NewHealthHandler(cfg.App.Name, cfg.App.Version)
 	api := r.Group("/api")
 	{
@@ -72,7 +73,7 @@ func newRouter(cfg *config.Config, catalog *catalogapp.Service, auth *authapp.Se
 				pub.GET("/health", health.Health)
 				pub.GET("/ready", health.Ready)
 				if !cfg.Auth.Enabled && len(services) > 0 && services[0] != nil {
-					registerMCP(pub, cfg, services[0], catalog)
+					registerMCP(pub, cfg, services[0], catalog, workloadLogDownloadEnabled)
 				}
 			}
 
@@ -81,7 +82,7 @@ func newRouter(cfg *config.Config, catalog *catalogapp.Service, auth *authapp.Se
 				protected.Use(middleware.Authenticate(auth))
 				handler.RegisterAuth(protected, auth)
 				if len(services) > 0 && services[0] != nil {
-					registerMCP(protected, cfg, services[0], catalog)
+					registerMCP(protected, cfg, services[0], catalog, workloadLogDownloadEnabled)
 				}
 			} else {
 				protected.Use(middleware.ControlKey(cfg.Control.APIKey))
@@ -91,6 +92,9 @@ func newRouter(cfg *config.Config, catalog *catalogapp.Service, auth *authapp.Se
 				if cfg.HTTPEnabled() && !cfg.MCP.DiagnosticsOnly {
 					registerClusterRoutes(protected, cluster)
 					handler.RegisterOperations(protected, services[0], time.Duration(cfg.Kubernetes.CommandTimeoutSecond)*time.Second)
+					if workloadLogDownloadEnabled {
+						handler.RegisterWorkloadLogs(protected, services[0])
+					}
 					if cfg.Shell.Enabled {
 						handler.RegisterTerminals(protected, services[0])
 					}
@@ -137,15 +141,16 @@ func newRouter(cfg *config.Config, catalog *catalogapp.Service, auth *authapp.Se
 	return r, nil
 }
 
-func registerMCP(pub *gin.RouterGroup, cfg *config.Config, service *application.ClusterService, catalog *catalogapp.Service) {
+func registerMCP(pub *gin.RouterGroup, cfg *config.Config, service *application.ClusterService, catalog *catalogapp.Service, workloadLogDownloadEnabled bool) {
 	if cfg.MCP.Enabled {
 		mcpHandler := mcpiface.NewHandler(service,
 			cfg.App.Version, mcpiface.Options{ShellEnabled: cfg.Shell.Enabled,
-				DiagnosticsOnly: cfg.MCP.DiagnosticsOnly,
-				PodExecEnabled:  cfg.PodExec.Enabled,
-				Catalog:         catalog,
-				WriteEnabled:    cfg.MCP.WriteEnabled,
-				WriteTimeout:    time.Duration(cfg.Kubernetes.CommandTimeoutSecond) * time.Second,
+				WorkloadLogDownloadEnabled: workloadLogDownloadEnabled,
+				DiagnosticsOnly:            cfg.MCP.DiagnosticsOnly,
+				PodExecEnabled:             cfg.PodExec.Enabled,
+				Catalog:                    catalog,
+				WriteEnabled:               cfg.MCP.WriteEnabled,
+				WriteTimeout:               time.Duration(cfg.Kubernetes.CommandTimeoutSecond) * time.Second,
 			},
 		)
 		pub.Any("/mcp", func(c *gin.Context) {

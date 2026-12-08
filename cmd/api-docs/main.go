@@ -65,7 +65,7 @@ func run() error {
 		return err
 	}
 	svc := application.NewClusterService(nil, nil, config.KubernetesConfig{})
-	server := httptest.NewServer(mcpiface.NewHandler(svc, "contract", mcpiface.Options{Catalog: cat, WriteEnabled: true, ShellEnabled: true, PodExecEnabled: true}))
+	server := httptest.NewServer(mcpiface.NewHandler(svc, "contract", mcpiface.Options{Catalog: cat, WriteEnabled: true, ShellEnabled: true, PodExecEnabled: true, WorkloadLogDownloadEnabled: true}))
 	defer server.Close()
 	session, err := sdk.NewClient(&sdk.Implementation{Name: "api-docs", Version: "1"}, nil).Connect(ctx, &sdk.StreamableClientTransport{Endpoint: server.URL}, nil)
 	if err != nil {
@@ -109,6 +109,13 @@ func run() error {
 			out = obj{"type": "object", "properties": obj{"result": out}, "required": []string{"result"}}
 		}
 		responses := obj{"200": response(out)}
+		if route.Tool == "download_workload_logs" {
+			responses["200"] = obj{
+				"description": "Merged workload logs as a UTF-8 .log attachment",
+				"headers":     obj{"Content-Disposition": obj{"schema": obj{"type": "string"}}},
+				"content":     obj{"text/plain": obj{"schema": obj{"type": "string"}}},
+			}
+		}
 		for _, code := range []string{"400", "401", "403", "404", "409", "408", "502", "503", "504"} {
 			responses[code] = obj{"$ref": "#/components/responses/OperationError"}
 		}
@@ -136,7 +143,17 @@ func run() error {
 			gates += "; pod-exec.enabled; shell.enabled（exec 仅 shell action 要求）"
 			tests = "TestAllToolsHaveHTTPRoutes; TestOperatorHTTPWithoutMainMCP; TestTerminalAndBinaryDownloadThroughMainMCP / TestUploadThroughMainMCP（同组）"
 		}
-		matrix += fmt.Sprintf("| %s | %s %s | %s | %s | [request / data: %s](http-openapi.json) | %s | %s |\n", route.Tool, route.Method, route.Path, route.Application, attr, route.Tool, gates, tests)
+		if route.Tool == "get_workload_logs" {
+			gates = "HTTP: http.enabled + JWT/PAT 或 Control API key; MCP: mcp.enabled; 完整模式"
+			tests = "TestAllToolsHaveHTTPRoutes; TestWorkloadLogsHTTPAndMCP"
+		}
+		contract := "request / data"
+		if route.Tool == "download_workload_logs" {
+			gates = "HTTP: http.enabled + JWT/PAT 或 Control API key; MCP: mcp.enabled + 下载 HTTP 可用; 完整模式"
+			tests = "TestAllToolsHaveHTTPRoutes; TestWorkloadLogsHTTPAndMCP"
+			contract = "request / attachment"
+		}
+		matrix += fmt.Sprintf("| %s | %s %s | %s | %s | [%s: %s](http-openapi.json) | %s | %s |\n", route.Tool, route.Method, route.Path, route.Application, attr, contract, route.Tool, gates, tests)
 	}
 	if len(tools) > 0 {
 		return fmt.Errorf("%d SDK tools lack HTTP mappings", len(tools))

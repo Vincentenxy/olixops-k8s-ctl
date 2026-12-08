@@ -63,6 +63,8 @@ func TestDiagnosticOnlyMCPAndRESTEnforcePerUserGrants(t *testing.T) {
 		require.Equal(t, 404, request("GET", path, raw, "").Code)
 	}
 	require.Equal(t, 404, request("POST", "/api/v1/cluster/kubectl/apply", raw, `{}`).Code)
+	require.Equal(t, 404, request("POST", "/api/v1/cluster/workloads/logs", raw, `{}`).Code)
+	require.Equal(t, 404, request("POST", application.WorkloadLogDownloadRoute, raw, `{}`).Code)
 	body := `{"namespace":"demo","pod":"app","container":"app","action":"environment"}`
 	require.Equal(t, 200, request("POST", "/api/v1/cluster/pods/exec", raw, body).Code)
 	require.Equal(t, int32(1), backend.calls.Load())

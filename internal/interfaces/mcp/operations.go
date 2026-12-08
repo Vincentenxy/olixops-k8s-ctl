@@ -29,6 +29,7 @@ func registerReads(server *mcp.Server, service Service) {
 	register(server, "list_resource_objects", "List allowlisted resource details, filtered by labels and paginated", (api.Operations{Service: service}).Objects)
 	register(server, "list_events", "List namespace events, optionally filtered by resource, with pagination", (api.Operations{Service: service}).Events)
 	registerPodLogs(server, service)
+	register(server, "get_workload_logs", "Get a bounded, time-merged log snapshot across the current Pods of a Deployment, StatefulSet or DaemonSet. Use for workload logs when no specific Pod was requested. Logs may contain application-sensitive data", service.GetWorkloadLogs)
 	register(server, "list_helm_releases", "List release summaries in one namespace, without values, manifests or NOTES", (api.Operations{Service: service}).HelmList)
 	register(server, "get_helm_status", "Get Helm release status without values, manifests or NOTES", (api.Operations{Service: service}).HelmStatus)
 	register(server, "get_helm_history", "Get Helm revision summaries without configuration or descriptions", (api.Operations{Service: service}).HelmHistory)

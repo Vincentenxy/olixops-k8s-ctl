@@ -41,7 +41,7 @@ URL：https://efficient-lab.qiuer.net/k8sctl/api/v1/pub/mcp
 
 客户端必须支持 **Streamable HTTP**。不要选择 stdio，也不要填写旧版独立 SSE 的 `/sse` 地址。不同客户端对 HTTP 传输的界面名称可能不同，以是否支持 Streamable HTTP 为准。
 
-保存后重新连接，让客户端获取工具清单。本次代码完整配置提供 **50 个工具：28 个只读工具、22 个写能力工具**（原线上 48 工具版本需升级后生效）。工具清单会随服务配置变化，运行时以 `tools/list` 为准。
+保存后重新连接，让客户端获取工具清单。本次代码完整配置提供 **最多 52 个工具（30 个只读工具、22 个写能力工具）**（原线上 48 工具版本需升级后生效）。工具清单会随服务配置变化，运行时以 `tools/list` 为准。
 
 ### 2.2 Codex 接入
 
@@ -106,7 +106,7 @@ url = "https://efficient-lab.qiuer.net/k8sctl/api/v1/pub/mcp"
 
 参数名区分大小写，例如 `valuesYaml`、`templateVersion`、`deploymentId`。`—` 表示无参数；调用时传 `{}`。
 
-### 4.1 Kubernetes 与 Helm 查询工具：16 个
+### 4.1 Kubernetes 与 Helm 查询工具（最多 18 个）
 
 | 工具 | 必填参数 | 可选参数 | 用途 |
 | --- | --- | --- | --- |
@@ -119,7 +119,9 @@ url = "https://efficient-lab.qiuer.net/k8sctl/api/v1/pub/mcp"
 | `get_resource_yaml` | `kind, name` | `namespace` | 查询原始 YAML；命名空间资源须提供 namespace，Namespace 对象可省略 |
 | `list_resource_objects` | `namespace, kind` | `labelSelector, limit, continue` | 按资源类型、标签分页查询详情 |
 | `list_events` | `namespace` | `kind, name, limit, continue` | 查询事件，可按对象过滤 |
-| `get_pod_logs` | `namespace, pod` | `container, tailLines, sinceSeconds, previous, timestamps` | 查询 Pod 容器日志，不持续跟随 |
+| `get_pod_logs` | `namespace, pod` | `container, tailLines, sinceSeconds, previous, timestamps` | 查询指定 Pod 容器日志 |
+| `get_workload_logs` | `namespace, kind, name` | `container, tailLines, sinceSeconds, previous` | 查询工作负载的当前 Pod，返回合并日志快照 |
+| `download_workload_logs` | `namespace, kind, name` | `container, tailLines, sinceSeconds, previous, allAvailable` | 返回下载参数，通过认证 HTTP POST 保存为 `.log` |
 | `get_rollout_status` | `namespace, kind, name` | — | 查询 Deployment、StatefulSet、DaemonSet 的就绪快照 |
 | `get_workload_history` | `namespace, kind, name` | `limit, continue` | 查询工作负载可用历史版本号 |
 | `list_helm_releases` | `namespace` | `limit, offset` | 查询 Namespace 内的 Helm release 摘要 |

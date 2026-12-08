@@ -67,6 +67,12 @@ POST /api/v1/operator/clusters/configure
 
 POST /clusters/{clusterId}/api/v1/cluster/pods/logs
      Authorization: Bearer <当前调用者 JWT 或 PAT>
+
+POST /clusters/{clusterId}/api/v1/cluster/workloads/logs
+     Authorization: Bearer <当前调用者 JWT 或 PAT>
+
+POST /clusters/{clusterId}/api/v1/cluster/workloads/logs/download
+     Authorization: Bearer <当前调用者 JWT 或 PAT>
 ```
 
 探针采用 Chart 2.2.8 默认的 TCP 存活/就绪检查，端口 `http-8901`，初始延迟 10 秒、超时 3 秒，不额外配置启动探针。该检查只证明监听端口可连接，不证明所有集群可达；HTTP 进程健康接口仍为 `/api/v1/pub/health`。

@@ -4932,6 +4932,293 @@
         "x-application-method": "GetWorkloadHistory"
       }
     },
+    "/api/v1/cluster/workloads/logs": {
+      "post": {
+        "description": "Get a bounded, time-merged log snapshot across the current Pods of a Deployment, StatefulSet or DaemonSet. Use for workload logs when no specific Pod was requested. Logs may contain application-sensitive data",
+        "operationId": "get_workload_logs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "container": {
+                    "description": "Container name; omit to read the regular containers of each Pod",
+                    "type": "string"
+                  },
+                  "expectedWorkloadUid": {
+                    "description": "Return conflict if the current workload has a different Kubernetes UID",
+                    "type": "string"
+                  },
+                  "kind": {
+                    "description": "Deployment, StatefulSet or DaemonSet",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Workload name, without a Pod or ReplicaSet suffix",
+                    "type": "string"
+                  },
+                  "namespace": {
+                    "type": "string"
+                  },
+                  "previous": {
+                    "description": "Read the previous instance of each selected container",
+                    "type": "boolean"
+                  },
+                  "sinceSeconds": {
+                    "description": "Lookback in seconds (1-604800, default 600)",
+                    "type": "integer"
+                  },
+                  "tailLines": {
+                    "description": "Maximum lines per Pod container (1-5000, default 100)",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "namespace",
+                  "kind",
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "integer"
+                    },
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "type": "string"
+                        },
+                        "matchedPods": {
+                          "type": "integer"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "namespace": {
+                          "type": "string"
+                        },
+                        "omittedSources": {
+                          "type": "integer"
+                        },
+                        "sources": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "container": {
+                                "type": "string"
+                              },
+                              "pod": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "description": "Error reason when this source could not be read",
+                                "type": "string"
+                              },
+                              "truncated": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "pod",
+                              "container",
+                              "truncated"
+                            ],
+                            "type": "object"
+                          },
+                          "type": [
+                            "null",
+                            "array"
+                          ]
+                        },
+                        "text": {
+                          "type": "string"
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "namespace",
+                        "kind",
+                        "name",
+                        "text",
+                        "sources",
+                        "matchedPods",
+                        "omittedSources",
+                        "truncated"
+                      ],
+                      "type": "object"
+                    },
+                    "msg": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "msg",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Operation response"
+          },
+          "400": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "408": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "502": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "504": {
+            "$ref": "#/components/responses/OperationError"
+          }
+        },
+        "summary": "get_workload_logs",
+        "x-application-method": "GetWorkloadLogs"
+      }
+    },
+    "/api/v1/cluster/workloads/logs/download": {
+      "post": {
+        "description": "Prepare an authenticated HTTP POST that downloads workload logs as a .log attachment. Set allAvailable to export all logs still available through Kubernetes, grouped by Pod and container. Use the returned body and download URL with your existing credential. The query runs at download time",
+        "operationId": "download_workload_logs",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "allAvailable": {
+                    "description": "Export all logs currently available from Kubernetes, without tailLines or sinceSeconds, grouped by Pod and container",
+                    "type": "boolean"
+                  },
+                  "container": {
+                    "description": "Container name; omit to read the regular containers of each Pod",
+                    "type": "string"
+                  },
+                  "expectedWorkloadUid": {
+                    "description": "Return conflict if the current workload has a different Kubernetes UID",
+                    "type": "string"
+                  },
+                  "includeProgress": {
+                    "description": "Include progress comments during idle full exports so a proxy can detect client disconnects",
+                    "type": "boolean"
+                  },
+                  "kind": {
+                    "description": "Deployment, StatefulSet or DaemonSet",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "Workload name, without a Pod or ReplicaSet suffix",
+                    "type": "string"
+                  },
+                  "namespace": {
+                    "type": "string"
+                  },
+                  "previous": {
+                    "description": "Read the previous instance of each selected container",
+                    "type": "boolean"
+                  },
+                  "sinceSeconds": {
+                    "description": "Lookback in seconds (1-604800, default 600)",
+                    "type": "integer"
+                  },
+                  "tailLines": {
+                    "description": "Maximum lines per Pod container (1-5000, default 100)",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "namespace",
+                  "kind",
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Merged workload logs as a UTF-8 .log attachment",
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "403": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "404": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "408": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "409": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "502": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "503": {
+            "$ref": "#/components/responses/OperationError"
+          },
+          "504": {
+            "$ref": "#/components/responses/OperationError"
+          }
+        },
+        "summary": "download_workload_logs",
+        "x-application-method": "ExportWorkloadLogs"
+      }
+    },
     "/api/v1/cluster/workloads/restart": {
       "post": {
         "description": "Request a Deployment, StatefulSet or DaemonSet rollout restart; repeated calls restart again",

@@ -284,7 +284,7 @@ func testOperationsEndToEnd(t *testing.T, httpOnly bool) {
 		session := f.session(t)
 		tools, err := session.ListTools(context.Background(), nil)
 		require.NoError(t, err)
-		require.Len(t, tools.Tools, 29)
+		require.Len(t, tools.Tools, 30)
 		writes := map[string]bool{"dry_run_manifest": true, "apply_manifest": true, "helm_upgrade": true, "scale_workload": true, "restart_workload": true, "rollback_workload": true, "delete_resource": true, "helm_rollback": true, "helm_uninstall": true, "create_namespace": true, "delete_namespace": true, "update_namespace_metadata": true, "update_configmap": true}
 		for _, tool := range tools.Tools {
 			require.Equal(t, !writes[tool.Name], tool.Annotations.ReadOnlyHint, tool.Name)

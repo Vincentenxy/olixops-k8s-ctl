@@ -112,8 +112,8 @@ users:
 	defer session.Close()
 	tools, err := session.ListTools(ctx, nil)
 	require.NoError(t, err)
-	require.Len(t, tools.Tools, 16)
-	expected := map[string]bool{"cluster_status": true, "list_namespaces": true, "list_storage_classes": true, "list_resources": true, "list_gateway_resources": true, "get_rollout_status": true, "validate_manifest": true, "get_resource": true, "get_resource_yaml": true, "list_resource_objects": true, "list_events": true, "get_pod_logs": true, "list_helm_releases": true, "get_helm_status": true, "get_helm_history": true, "get_workload_history": true}
+	require.Len(t, tools.Tools, 18)
+	expected := map[string]bool{"cluster_status": true, "list_namespaces": true, "list_storage_classes": true, "list_resources": true, "list_gateway_resources": true, "get_rollout_status": true, "validate_manifest": true, "get_resource": true, "get_resource_yaml": true, "list_resource_objects": true, "list_events": true, "get_pod_logs": true, "get_workload_logs": true, "download_workload_logs": true, "list_helm_releases": true, "get_helm_status": true, "get_helm_history": true, "get_workload_history": true}
 	for _, tool := range tools.Tools {
 		require.True(t, expected[tool.Name], tool.Name)
 		require.NotNil(t, tool.Annotations)

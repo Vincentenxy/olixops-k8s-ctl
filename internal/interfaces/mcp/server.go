@@ -20,12 +20,13 @@ type ReadService = api.ReadService
 type Service = api.Service
 
 type Options struct {
-	ShellEnabled    bool
-	DiagnosticsOnly bool
-	PodExecEnabled  bool
-	Catalog         *catalogapp.Service
-	WriteEnabled    bool
-	WriteTimeout    time.Duration
+	WorkloadLogDownloadEnabled bool
+	ShellEnabled               bool
+	DiagnosticsOnly            bool
+	PodExecEnabled             bool
+	Catalog                    *catalogapp.Service
+	WriteEnabled               bool
+	WriteTimeout               time.Duration
 }
 
 type emptyInput = api.EmptyInput
@@ -63,6 +64,9 @@ func NewHandler(service Service, version string, options ...Options) http.Handle
 		register(server, "get_rollout_status", "Get a Deployment, StatefulSet or DaemonSet rollout snapshot without waiting", (api.Operations{Service: service}).Rollout)
 		register(server, "validate_manifest", "Validate YAML structure and local resource/namespace policy only; not Kubernetes schema validation or server dry-run", (api.Operations{Service: service}).Validate)
 		registerReads(server, service)
+		if opts.WorkloadLogDownloadEnabled {
+			register(server, "download_workload_logs", "Prepare an authenticated HTTP POST that downloads workload logs as a .log attachment. Set allAvailable to export all logs still available through Kubernetes, grouped by Pod and container. Use the returned body and download URL with your existing credential. The query runs at download time", service.PrepareWorkloadLogDownload)
+		}
 		if opts.WriteEnabled {
 			registerWrites(server, service, opts.WriteTimeout)
 			if opts.PodExecEnabled {

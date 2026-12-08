@@ -4,7 +4,7 @@
 
 ## 一、总览
 
-完整模式下，开启 Catalog、MCP 写能力、Pod exec 和 Shell，且服务实现对应接口时，最多注册 **57 个 MCP 工具：28 个只读、29 个受写能力开关控制**。
+完整模式下，开启 Catalog、MCP 写能力、Pod exec 和 Shell，且服务实现对应接口时，最多注册 **59 个 MCP 工具：30 个只读、29 个受写能力开关控制**。
 
 “写能力”是当前注册分类：服务端 dry-run、持续终端读取、下载准备等也归入其中；不能据此认为每项都会持久化修改业务资源。
 
@@ -17,10 +17,10 @@
 | YAML 校验和部署 | 3 | 1 | 2 |
 | Helm | 6 | 3 | 3 |
 | ConfigMap 更新 | 1 | 0 | 1 |
-| Pod 日志、Shell、终端和文件 | 8 | 1 | 7 |
+| Pod 日志、Shell、终端和文件 | 10 | 3 | 7 |
 | 标准服务、模板和实例配置 | 16 | 10 | 6 |
 | Higress 端口台账 | 5 | 2 | 3 |
-| **合计** | **57** | **28** | **29** |
+| **合计** | **59** | **30** | **29** |
 
 ## 二、完整工具列表
 
@@ -103,11 +103,13 @@ Helm 查询返回固定摘要，不返回完整 values、manifest、NOTES。当�
 
 创建或声明式整体更新复用 `apply_manifest`，删除复用 `delete_resource`，原始内容查询使用 `get_resource_yaml`。
 
-### 8. Pod 日志、Shell、终端和文件：8 个
+### 8. Pod 日志、Shell、终端和文件（10 个）
 
 | MCP 工具名 | 类型 | 功能 |
 | --- | --- | --- |
 | `get_pod_logs` | 读 | 获取指定 Pod/容器的有限日志；支持上一轮容器日志，不是持续流式订阅 |
+| `get_workload_logs` | 读 | 按时间合并当前工作负载的多个 Pod 日志，含 Pod/容器来源和读取状态 |
+| `download_workload_logs` | 读 | 返回经过认证的下载请求参数，HTTP 响应为合并日志附件 |
 | `exec_pod_command` | 写 | 执行一次命令；`action=shell` 时使用容器内 `/bin/sh -c`，也支持固定诊断动作 |
 | `open_pod_terminal` | 写 | 创建持续容器终端会话，可开启 TTY |
 | `write_pod_terminal` | 写 | 向终端输入命令、换行及控制字符；TTY 下可发送 Ctrl+C |
@@ -169,13 +171,15 @@ Shell/终端属于容器 exec，不是 SSH，也不在 k8s-ctl 宿主机执行�
 | 前提 | 对工具发现的影响 |
 | --- | --- |
 | `mcp.enabled=false` | 不开放主 MCP 入口；HTTP 可按独立开关运行 |
-| 完整模式，关闭 MCP 写能力，关闭 Catalog | 16 个只读工具 |
-| 完整模式，关闭 MCP 写能力，开启 Catalog | 28 个只读工具 |
-| 完整模式，开启 MCP 写能力，关闭 Catalog 和 Pod exec | 29 个基础 Kubernetes 工具 |
-| 完整模式，开启 MCP 写能力，开启 Catalog，关闭 Pod exec | 50 个工具 |
-| 上述条件再开启 Pod exec | 增加 `exec_pod_command`，共 51 个 |
-| 再开启 Shell，并提供终端能力实现 | 增加 4 个终端工具、2 个文件准备工具，共 57 个 |
+| 完整模式，关闭 MCP 写能力，关闭 Catalog | 最多 18 个只读工具 |
+| 完整模式，关闭 MCP 写能力，开启 Catalog | 最多 30 个只读工具 |
+| 完整模式，开启 MCP 写能力，关闭 Catalog 和 Pod exec | 最多 31 个基础 Kubernetes 工具 |
+| 完整模式，开启 MCP 写能力，开启 Catalog，关闭 Pod exec | 最多 52 个工具 |
+| 上述条件再开启 Pod exec | 增加 `exec_pod_command`，最多 53 个 |
+| 再开启 Shell，并提供终端能力实现 | 增加 4 个终端工具、2 个文件准备工具，最多 59 个 |
 | `mcp.diagnostics-only=true` | 保留旧受限模式，只注册日志及满足条件的单次 exec；不注册 Catalog、完整终端或文件工具 |
+
+`download_workload_logs` 只在完整模式且下载 HTTP 入口支持认证时注册。
 
 `kubernetes.write-enabled` 等业务开关决定能否执行，并不等同于注册开关；工具可见不表示调用一定成功。Shell 任意命令还要求显式开启 `shell.enabled`，终端和文件也使用该能力组。文件下载准备当前随写能力组注册，关闭写工具时不会保留它。
 
@@ -185,7 +189,7 @@ Shell/终端属于容器 exec，不是 SSH，也不在 k8s-ctl 宿主机执行�
 
 本清单列的是 **k8s-ctl 下层主 MCP 的原始工具名**，通常需要 Namespace、资源类型/名称，容器操作还需要 Pod/容器目标。
 
-publish 对外会封装服务上下文，例如 `k8sctl-get-service-logs`、`k8sctl-exec-service-command` 等，输入 serviceId 和环境，由平台解析集群及 Namespace，再通过 HTTP 调用 k8s-ctl。这些上层名字不能当作下层原始工具名；publish 也不会因为下层实现了 57 个工具就自动全部对外暴露。
+publish 对外会封装服务上下文，例如 `k8sctl-get-service-logs`、`k8sctl-exec-service-command` 等，输入 serviceId 和环境，由平台解析集群及 Namespace，再通过 HTTP 调用 k8s-ctl。这些上层名字不能当作下层原始工具名；publish 也不会因为下层实现了 59 个工具就自动全部对外暴露。
 
 同样，k8s-ctl Catalog 的 `deploy_service` 与 publish 的 `deploy-service` 属于不同系统和部署流程，不可仅凭名称相近混用。Chart 列表、Chart 字段定义、values-desc/envs-desc 和服务权限等优先使用 publish 对应能力。
 
