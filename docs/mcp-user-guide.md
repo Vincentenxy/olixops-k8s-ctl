@@ -553,7 +553,7 @@ Kubernetes MCP Server v0.1.2 的私有 sidecar 接入、`exec_pod_command`、RES
 
 使用同一个主 MCP 的 `download_pod_file(namespace, pod, container, path)` 准备下载，工具返回 downloadId、downloadUrl、method、name、expiresAt、podUID；随后由本地智能体或客户端用个人 PAT 调用 `POST /api/v1/cluster/pods/files/download`，JSON 请求体为 `{"downloadId":"..."}`，用 curl 保存原始二进制文件。成功响应是文件流，开始传输前错误仍使用统一 JSON envelope。
 
-下载不设固定大小上限，引用 5 分钟有效、用户绑定、一次使用；不支持 Range/断点续传。目标容器需要 tar，可读取 ConfigMap 符号链接指向的普通文件；无需 Perl 或客户端 kubeconfig。部署经过 Higress `/k8sctl` 时，在配置文件设置 server.public-url 为实际外部地址并保留此前缀。curl 完整示例及本地辅助客户端见 [Shell MCP 使用说明](shell-mcp.md)，并发、大文件等后续事项见 [开发待办](roadmap.md)。
+下载不设固定大小上限，引用 5 分钟有效、用户绑定、一次使用；不支持 Range/断点续传。目标 Linux 容器需要 /bin/sh、stat、cat 和 /proc/self/fd，可读取 ConfigMap 符号链接指向的普通文件；无需 Perl 或客户端 kubeconfig。部署经过 Higress `/k8sctl` 时，在配置文件设置 server.public-url 为实际外部地址并保留此前缀。curl 完整示例及本地辅助客户端见 [Shell MCP 使用说明](shell-mcp.md)，并发、大文件等后续事项见 [开发待办](roadmap.md)。
 
 
 上传使用主 MCP 的 `upload_pod_file(namespace,pod,container,path)` 准备，然后 curl 携带 PAT、`Content-Type: application/octet-stream`、`X-Upload-Id`，向返回的 uploadUrl 执行 POST，`--data-binary @本地文件`。首版只创建新文件，父目录必须已有且可写；不覆盖已有内容、不自动 reload。成功返回统一 JSON（path、size、sha256、podUID）。grants 非空时需独立 `upload_file` 动作。完整示例与失败语义见 [Shell MCP 使用说明](shell-mcp.md)。

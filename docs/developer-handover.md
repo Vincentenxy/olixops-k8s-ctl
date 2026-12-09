@@ -127,9 +127,9 @@ HTTP 使用 `/api/v1/cluster/资源/操作`；Catalog 保留 `/templates`、`/se
 
 终端：open 校验身份和目标，创建会话 → write 发送命令及换行/控制字符 → read 使用 cursor 读取 base64 输出与 nextCursor/lostBytes → close。open 请求结束不结束整个终端。终端默认缓冲 256 KiB、单次读取上限 64 KiB；用户和总会话数、空闲期和生命周期由配置控制。Viper 默认值为全实例 16 个会话、每用户 4 个、空闲 300 秒、总生命周期 1800 秒，可由配置覆盖；默认限额不等于几百人容量承诺。
 
-文件：MCP 或 HTTP prepare → 返回五分钟、单次、用户绑定的引用和 URL → 同一用户携带 Bearer 进行 HTTP 字节流传输。上层转发需要保持 Content-Length、有限缓冲、取消传播和外部前缀；不能把整个文件塞进 JSON 或 MCP 返回值。
+文件：MCP 或 HTTP prepare → 返回五分钟、单次、用户绑定的引用和 URL → 同一用户携带 Bearer 进行 HTTP 字节流传输。上层代理使用有限缓冲，保留取消传播和外部前缀。上传请求必须保留 Content-Length。下载响应以完整的 HTTP 流结束确认成功，代理需向客户端传递流中断。
 
-上传需要已有可写目录及容器内 `/bin/sh`、head、wc、sha256sum、mkdir/rmdir、rm、ln 等工具；下载需要 tar。rootfs 只读或非 root 权限可能导致目录不可写，服务不会提升容器权限。上传先暂存，验证大小/摘要后发布；目标已有文件不覆盖。远端不可达或授权撤销时清理可能失败。下载已经开始后发生错误会中断流，不在文件末尾追加 JSON。
+上传需要已有可写目录及容器内 `/bin/sh`、head、wc、sha256sum、mkdir/rmdir、rm、ln 等工具；下载需要 Linux /proc/self/fd、/bin/sh、stat 和 cat。rootfs 只读或非 root 权限可能导致目录不可写，服务不会提升容器权限。上传先暂存，验证大小/摘要后发布；目标已有文件不覆盖。远端不可达或授权撤销时清理可能失败。下载已经开始后发生错误会中断流，不在文件末尾追加 JSON。
 
 ### 4.3 标准服务与端口
 

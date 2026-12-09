@@ -34,17 +34,19 @@ func RegisterPodFileDownload(v1 *gin.RouterGroup, s *application.ClusterService)
 		c.Header("Content-Type", "application/octet-stream")
 		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": file.Name}))
 		c.Header("X-Content-Type-Options", "nosniff")
-		// Chunked response is intentionally not completed until tar and exec finish.
+		// Flush without Content-Length so the HTTP end of stream also verifies exec completion.
 		// If a late failure occurs, abort HTTP rather than append JSON or end a corrupt success.
 		c.Status(200)
 		c.Writer.Flush()
-		n, err := io.CopyN(c.Writer, file.Reader, file.Size)
-		if err == nil {
-			err = file.Finish()
-		}
-		logger.Info(c.Request.Context(), "pod file download", zap.Int64("bytes", n), zap.Bool("success", err == nil))
-		if err != nil {
+		n, err := io.Copy(c.Writer, file.Reader)
+		if err != nil || n != file.Size {
+			logger.Warn(c.Request.Context(), "pod file download failed", zap.String("stage", "copy"), zap.Int64("bytes", n), zap.Int64("expectedBytes", file.Size))
 			panic(http.ErrAbortHandler)
 		}
+		if err = file.Finish(); err != nil {
+			logger.Warn(c.Request.Context(), "pod file download failed", zap.String("stage", "finish"), zap.Int64("bytes", n), zap.Error(err))
+			panic(http.ErrAbortHandler)
+		}
+		logger.Info(c.Request.Context(), "pod file download", zap.Int64("bytes", n))
 	})
 }

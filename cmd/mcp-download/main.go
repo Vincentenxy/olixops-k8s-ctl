@@ -33,7 +33,7 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 }
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintln(os.Stderr, "Download failed; no completed file saved. Check PAT, target, tar, destination and network.")
+		fmt.Fprintln(os.Stderr, "Download failed; no completed file saved. Check PAT, target file, container tools (stat and cat), destination and network.")
 		os.Exit(1)
 	}
 }

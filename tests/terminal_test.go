@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"archive/tar"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -34,28 +33,24 @@ type terminalBackend struct {
 }
 
 func (b *terminalBackend) Stream(ctx context.Context, ns, pod, container string, argv []string, tty bool, in io.Reader, out, stderr io.Writer) error {
-	if argv[0] == "/bin/sh" {
+	if len(argv) == 1 && argv[0] == "/bin/sh" {
 		_, err := io.Copy(out, in)
 		return err
 	}
 	b.downloads.Add(1)
-	if argv[0] != "tar" || argv[len(argv)-1] != "./data.bin" {
+	if path, ok := podDownloadCommandPath(argv); !ok || path != "/app/data.bin" {
 		return fmt.Errorf("wrong download command")
 	}
-	writer := tar.NewWriter(out)
-	if err := writer.WriteHeader(&tar.Header{Name: "./data.bin", Mode: 0600, Size: int64(len(b.file))}); err != nil {
+	if err := writePodDownloadSize(out, len(b.file)); err != nil {
 		return err
 	}
-	if _, err := writer.Write(b.file); err != nil {
-		return err
-	}
-	if err := writer.Close(); err != nil {
+	if _, err := out.Write(b.file); err != nil {
 		return err
 	}
 	if b.fail {
 		return fmt.Errorf("remote exec failed after output")
 	}
-	return nil
+	return confirmPodDownload(stderr)
 }
 func TestTerminalAndBinaryDownloadThroughMainMCP(t *testing.T) {
 	f := newAuthFixture(t)

@@ -1,7 +1,6 @@
 package tests
 
 import (
-	"archive/tar"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -41,18 +40,17 @@ import (
 type operatorStreams struct{ *uploadBackend }
 
 func (b operatorStreams) Stream(ctx context.Context, ns, pod, container string, argv []string, tty bool, in io.Reader, out, stderr io.Writer) error {
-	if argv[0] == "tar" {
+	if path, ok := podDownloadCommandPath(argv); ok {
 		b.Lock()
-		data := append([]byte{}, b.files["/tmp/data.bin"]...)
+		data := append([]byte{}, b.files[path]...)
 		b.Unlock()
-		w := tar.NewWriter(out)
-		if e := w.WriteHeader(&tar.Header{Name: "./data.bin", Mode: 0600, Size: int64(len(data))}); e != nil {
-			return e
+		if err := writePodDownloadSize(out, len(data)); err != nil {
+			return err
 		}
-		if _, e := w.Write(data); e != nil {
-			return e
+		if _, err := out.Write(data); err != nil {
+			return err
 		}
-		return w.Close()
+		return confirmPodDownload(stderr)
 	}
 	if len(argv) == 1 && argv[0] == "/bin/sh" {
 		_, e := io.Copy(out, in)
@@ -400,12 +398,11 @@ type cancelDownloadBackend struct {
 
 func (b *cancelDownloadBackend) Stream(ctx context.Context, _, _, _ string, argv []string, _ bool, _ io.Reader, out, stderr io.Writer) error {
 	defer close(b.done)
-	if argv[0] != "tar" {
+	if path, ok := podDownloadCommandPath(argv); !ok || path != "/tmp/large.bin" {
 		return fmt.Errorf("unexpected command")
 	}
 	const size = 64 << 20
-	tw := tar.NewWriter(out)
-	if err := tw.WriteHeader(&tar.Header{Name: "./large.bin", Mode: 0600, Size: size}); err != nil {
+	if err := writePodDownloadSize(out, size); err != nil {
 		return err
 	}
 	chunk := make([]byte, 64<<10)
@@ -413,13 +410,13 @@ func (b *cancelDownloadBackend) Stream(ctx context.Context, _, _, _ string, argv
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		n, err := tw.Write(chunk)
+		n, err := out.Write(chunk)
 		b.written.Add(int64(n))
 		if err != nil {
 			return err
 		}
 	}
-	return tw.Close()
+	return confirmPodDownload(stderr)
 }
 func TestOperatorProxyDownloadCancellation(t *testing.T) {
 	f := newAuthFixture(t)
